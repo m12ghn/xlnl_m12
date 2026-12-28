@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BUCKET, caseCode, supabase, syncCase, type ErrorType, type Media } from '../supabase';
+import { BUCKET, cachedErrors, caseCode, loadErrors, supabase, syncCase, type Media } from '../supabase';
 import Camera, { type Shot } from './Camera';
 import Scanner from './Scanner';
 import { fileToShot } from '../pick';
@@ -8,9 +8,10 @@ const OTHER = 'other';
 type Item = Shot & { path?: string }; // path có rồi = đã tải lên, gửi lại không tải trùng
 
 export default function CaseForm({ userId, active }: { userId: string; active: boolean }) {
-  const [order, setOrder] = useState('');
-  const [errors, setErrors] = useState<ErrorType[]>([]);
-  const [errorId, setErrorId] = useState('');
+  const [orders, setOrders] = useState(['']);
+  const [scanAt, setScanAt] = useState(0); // ô mã đơn đang quét
+  const [errors, setErrors] = useState<string[]>(cachedErrors);
+  const [picked, setPicked] = useState('');
   const [otherText, setOtherText] = useState('');
   const [note, setNote] = useState('');
   const [shots, setShots] = useState<Item[]>([]);
@@ -21,12 +22,16 @@ export default function CaseForm({ userId, active }: { userId: string; active: b
 
   useEffect(() => {
     if (!active) { setOpen(null); return; }
-    supabase.from('error_types').select('id,label').eq('active', true).order('sort').order('label')
-      .then(({ data }) => setErrors((data as ErrorType[]) ?? []));
+    const refresh = () => { if (document.visibilityState === 'visible') loadErrors().then(setErrors); };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
   }, [active]);
 
-  const label = errorId === OTHER ? otherText.trim() : errors.find((e) => e.id === errorId)?.label ?? '';
-  const missing = !order.trim() ? 'Nhập hoặc quét mã đơn' : !shots.length ? 'Chụp hình hoặc quay clip' : !label ? 'Chọn lỗi' : '';
+  const codes = [...new Set(orders.map((o) => o.trim()).filter(Boolean))];
+  const setOrderAt = (i: number, v: string) => setOrders((list) => list.map((o, x) => (x === i ? v.toUpperCase().replace(/,/g, '').slice(0, 64) : o)));
+  const label = picked === OTHER ? otherText.trim() : picked;
+  const missing = !codes.length ? 'Nhập hoặc quét mã đơn' : !shots.length ? 'Chụp hình hoặc quay clip' : !label ? 'Chọn lỗi' : '';
 
   const remove = (i: number) => { URL.revokeObjectURL(shots[i].url); setShots(shots.filter((_, x) => x !== i)); };
 
@@ -64,29 +69,33 @@ export default function CaseForm({ userId, active }: { userId: string; active: b
     }
     setBusy('Đang lưu…');
     const { data, error } = await supabase.from('cases').insert({
-      order_code: order.trim(), error_id: errorId === OTHER ? null : errorId, error_label: label,
+      order_code: codes.join(', '), error_label: label,
       note: note.trim() || null, media, created_by: userId,
     }).select('id,code').single();
     if (error) { setBusy(''); setMsg({ ok: false, t: `Lưu lỗi: ${error.message}. Bấm Gửi lại.` }); return; }
     setBusy('Đang ghi Google Sheet…');
     const warn = await syncCase(data.id);
-    setMsg({ ok: true, t: `Đã lưu ${caseCode(data.code)} · đơn ${order.trim()}` + (warn ? ` — chưa lên Google Sheet: ${warn}` : '') });
+    setMsg({ ok: true, t: `Đã lưu ${caseCode(data.code)} · đơn ${codes.join(', ')}` + (warn ? ` — chưa lên Google Sheet: ${warn}` : '') });
     shots.forEach((s) => URL.revokeObjectURL(s.url));
-    setOrder(''); setErrorId(''); setOtherText(''); setNote(''); setShots([]); setBusy('');
+    setOrders(['']); setPicked(''); setOtherText(''); setNote(''); setShots([]); setBusy('');
     orderRef.current?.focus();
   };
 
   return (
     <form className="card" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <label>1. Mã đơn *
-        <span className="row">
-          {/* máy quét cầm tay gõ mã rồi nhấn Enter: chặn gửi form */}
-          <input ref={orderRef} value={order} maxLength={64} autoFocus autoCapitalize="characters" autoComplete="off"
-            placeholder="Gõ hoặc quét mã" onChange={(e) => setOrder(e.target.value.toUpperCase())}
-            onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
-          <button type="button" className="btn" onClick={() => setOpen('scan')}>▣ Quét</button>
-        </span>
-      </label>
+      <div className="field">1. Mã đơn *
+        {orders.map((o, i) => (
+          <span className="row" key={i}>
+            {/* máy quét cầm tay gõ mã rồi nhấn Enter: chặn gửi form */}
+            <input ref={i === 0 ? orderRef : undefined} value={o} maxLength={64} autoFocus autoCapitalize="characters" autoComplete="off"
+              aria-label={`Mã đơn ${i + 1}`} placeholder="Gõ hoặc quét mã" onChange={(e) => setOrderAt(i, e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
+            <button type="button" className="btn" onClick={() => { setScanAt(i); setOpen('scan'); }}>▣ Quét</button>
+            {orders.length > 1 && <button type="button" className="btn" aria-label={`Bỏ mã đơn ${i + 1}`} onClick={() => setOrders(orders.filter((_, x) => x !== i))}>✕</button>}
+          </span>
+        ))}
+        {orders.length < 5 && <button type="button" className="link" disabled={!orders[orders.length - 1].trim()} onClick={() => setOrders([...orders, ''])}>+ Thêm mã đơn (tối đa 5)</button>}
+      </div>
 
       <div className="field">2. Hình / clip *
         <button type="button" className="btn big" onClick={() => setOpen('camera')}>📷 Chụp hình / quay clip</button>
@@ -106,13 +115,13 @@ export default function CaseForm({ userId, active }: { userId: string; active: b
       </div>
 
       <label>3. Lỗi *
-        <select value={errorId} onChange={(e) => setErrorId(e.target.value)}>
+        <select value={picked} onChange={(e) => setPicked(e.target.value)} onFocus={() => loadErrors().then(setErrors)}>
           <option value="">— Chọn lỗi —</option>
-          {errors.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+          {[...new Set(picked && picked !== OTHER ? [...errors, picked] : errors)].map((e) => <option key={e} value={e}>{e}</option>)}
           <option value={OTHER}>Khác (điền tay)</option>
         </select>
       </label>
-      {errorId === OTHER && (
+      {picked === OTHER && (
         <label>Mô tả lỗi *
           <input value={otherText} maxLength={200} onChange={(e) => setOtherText(e.target.value)} />
         </label>
@@ -125,7 +134,7 @@ export default function CaseForm({ userId, active }: { userId: string; active: b
       <button className="btn primary big" disabled={!!missing || !!busy}>{busy || 'Gửi'}</button>
       {missing && !busy && <span className="muted small">{missing}</span>}
 
-      {open === 'scan' && <Scanner onClose={() => setOpen(null)} onResult={(t) => { setOrder(t.trim().toUpperCase().slice(0, 64)); setOpen(null); }} />}
+      {open === 'scan' && <Scanner onClose={() => setOpen(null)} onResult={(t) => { setOrderAt(scanAt, t.trim()); setOpen(null); }} />}
       {open === 'camera' && <Camera count={shots.length} onClose={() => setOpen(null)} onShot={(s) => setShots((v) => (v.length < 10 ? [...v, s] : v))} />}
     </form>
   );

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.3.0 – 28/12/2026
+- Danh sách lỗi đọc trực tiếp từ tab `config_loi` của Google Sheet.
+- Một phiếu nhập được tối đa 5 mã đơn. migration-003.
+- Cài ra màn hình chính điện thoại (biểu tượng XLNL).
+
 ## 0.2.0 – 28/12/2026
 - Chọn hình/clip có sẵn trên máy (clip tối đa 30 giây, 50 MB). migration-002.
 - Sửa lỗi đăng nhập xong vẫn ở màn hình đăng nhập (địa chỉ quay về có dấu `#` thừa).

@@ -1,4 +1,4 @@
-// POST /api/case-sync { id } — ghi 1 phiếu XLNL vào tab "XLNL" của Google Sheet (trùng ID thì ghi đè).
+// POST /api/case-sync { id } — ghi 1 phiếu XLNL vào tab "Log" của Google Sheet (trùng ID thì ghi đè).
 // Đọc Supabase bằng token người dùng (RLS), không dùng service_role. Chưa đặt XLNL_SHEET_ID thì bỏ qua.
 import { googleToken, upsertSheetRow } from './_google.js';
 
@@ -26,7 +26,7 @@ export default async function handler(req, res) {
   const row = [time, `XL-${String(a.code).padStart(4, '0')}`, a.order_code, a.error_label, a.note || '', a.creator?.email || '', links.length, links.join('\n'), a.id];
   try {
     const token = await googleToken(JSON.parse(process.env.GOOGLE_SA_JSON));
-    await upsertSheetRow({ token, sheetId, tab: 'XLNL', header: HEADER, row, idCol: 8 });
+    await upsertSheetRow({ token, sheetId, tab: 'Log', header: HEADER, row, idCol: 8 });
     return res.json({ ok: true });
   } catch (e) {
     return res.status(502).json({ ok: false, error: e.message || 'lỗi ghi Google Sheet' });

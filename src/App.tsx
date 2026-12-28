@@ -50,7 +50,7 @@ export default function App() {
   if (!session) {
     const login = () => supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.href, queryParams: { prompt: 'select_account' } },
+      options: { redirectTo: window.location.origin + window.location.pathname + window.location.search, /* không kèm '#' thừa, nếu không token trả về bị hỏng */ queryParams: { prompt: 'select_account' } },
     });
     return (
       <div className="login card">

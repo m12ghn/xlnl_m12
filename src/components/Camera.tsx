@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { toJpeg } from '../pick';
 
 export const MAX_SECONDS = 30;
 export type Shot = { blob: Blob; type: 'image' | 'video'; ext: string; url: string };
@@ -39,12 +40,9 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
 
   const photo = () => {
     const v = video.current!;
-    const k = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight));
-    const c = document.createElement('canvas');
-    c.width = Math.round(v.videoWidth * k);
-    c.height = Math.round(v.videoHeight * k);
-    c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height);
-    c.toBlob((b) => { if (b) onShot({ blob: b, type: 'image', ext: 'jpg', url: URL.createObjectURL(b) }); }, 'image/jpeg', 0.82);
+    toJpeg(v, v.videoWidth, v.videoHeight)
+      .then((b) => onShot({ blob: b, type: 'image', ext: 'jpg', url: URL.createObjectURL(b) }))
+      .catch(() => setErr('Không chụp được, hãy thử lại.'));
   };
 
   const record = () => {

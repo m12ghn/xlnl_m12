@@ -27,3 +27,6 @@ label, .field { display:flex; flex-direction:column; gap:6px; font-weight:600; }
 .overlay video { flex:1; min-height:0; width:100%; object-fit:contain; }
 .overlay .btn { color:#fff; background:#222; border-color:#555; } .overlay .btn.primary { background:var(--accent); color:var(--on-accent); } .overlay .btn.danger { background:var(--bad); }
 .cam-actions { display:flex; gap:8px; width:100%; max-width:560px; } .cam-actions .btn { flex:1; }
+label.file { position:relative; align-items:center; justify-content:center; }
+label.file input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+label.file:focus-within { outline:2px solid var(--accent); } label.file.off { opacity:.5; }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BUCKET, caseCode, supabase, syncCase, type ErrorType, type Media } from '../supabase';
 import Camera, { type Shot } from './Camera';
 import Scanner from './Scanner';
+import { fileToShot } from '../pick';
 
 const OTHER = 'other';
 type Item = Shot & { path?: string }; // path có rồi = đã tải lên, gửi lại không tải trùng
@@ -28,6 +29,22 @@ export default function CaseForm({ userId, active }: { userId: string; active: b
   const missing = !order.trim() ? 'Nhập hoặc quét mã đơn' : !shots.length ? 'Chụp hình hoặc quay clip' : !label ? 'Chọn lỗi' : '';
 
   const remove = (i: number) => { URL.revokeObjectURL(shots[i].url); setShots(shots.filter((_, x) => x !== i)); };
+
+  const pick = async (input: HTMLInputElement) => {
+    const files = Array.from(input.files ?? []);
+    input.value = ''; // để chọn lại đúng file đó vẫn nhận
+    const room = 10 - shots.length;
+    const problems = files.length > room ? ['Tối đa 10 file mỗi phiếu'] : [];
+    setMsg(null);
+    setBusy('Đang đọc file…');
+    const added: Item[] = [];
+    for (const f of files.slice(0, room)) {
+      try { added.push(await fileToShot(f)); } catch (e) { problems.push((e as Error).message); }
+    }
+    setShots((v) => [...v, ...added].slice(0, 10));
+    setBusy('');
+    if (problems.length) setMsg({ ok: false, t: problems.join('. ') });
+  };
 
   const submit = async () => {
     if (missing || busy) return;
@@ -73,6 +90,9 @@ export default function CaseForm({ userId, active }: { userId: string; active: b
 
       <div className="field">2. Hình / clip *
         <button type="button" className="btn big" onClick={() => setOpen('camera')}>📷 Chụp hình / quay clip</button>
+        <label className={'btn big file' + (busy || shots.length >= 10 ? ' off' : '')}>🖼 Chọn từ máy
+          <input type="file" accept="image/*,video/*" multiple disabled={!!busy || shots.length >= 10} onChange={(e) => pick(e.target)} />
+        </label>
         {shots.length > 0 && (
           <div className="thumbs">
             {shots.map((s, i) => (

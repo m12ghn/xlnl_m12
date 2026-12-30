@@ -86,7 +86,7 @@ export default function App() {
       </nav>
       {/* giữ form khi chuyển tab để không mất hình đang chụp */}
       <div hidden={tab !== 'new'}><CaseForm userId={session.user.id} active={tab === 'new'} /></div>
-      {tab === 'list' && <CaseList />}
+      {tab === 'list' && <CaseList userId={session.user.id} email={session.user.email ?? ''} />}
     </div>
   );
 }

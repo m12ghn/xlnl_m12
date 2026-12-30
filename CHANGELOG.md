@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.4.0 – 30/12/2026
+- Sửa phiếu đã gửi (mã đơn, lỗi, ghi chú): chỉ người đăng và huynq@ghn.vn. migration-004.
+
 ## 0.3.0 – 28/12/2026
 - Danh sách lỗi đọc trực tiếp từ tab `config_loi` của Google Sheet.
 - Một phiếu nhập được tối đa 5 mã đơn. migration-003.

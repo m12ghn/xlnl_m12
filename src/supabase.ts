@@ -8,7 +8,8 @@ export const BUCKET = 'xlnl-media';
 export const supabase = createClient(url || 'http://localhost', anon || 'missing', { db: { schema: 'xlnl' } });
 
 export type Media = { path: string; type: 'image' | 'video' };
-export type Case = {
+export const WAREHOUSES = ['HCM20', 'Sóng Thần', 'Tân Kim'];
+export type Case = { warehouse: string | null;
   id: string; code: number; order_code: string; error_label: string; note: string | null;
   media: Media[]; created_by: string; created_at: string;
   creator: { full_name: string | null; email: string } | null;

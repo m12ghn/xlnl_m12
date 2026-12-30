@@ -40,7 +40,7 @@ export default function CaseList({ userId, email }: { userId: string; email: str
       {rows === null ? <p className="center">Đang tải…</p> : rows.length === 0 ? <p className="center muted">Chưa có phiếu nào.</p> : rows.map((c) => (
         <article className="card" key={c.id}>
           <div className="row between"><strong>{c.order_code}</strong><span className="muted small">{caseCode(c.code)}</span></div>
-          <div>{c.error_label}</div>
+          <div>{c.warehouse && `${c.warehouse} · `}{c.error_label}</div>
           {c.note && <div className="muted">{c.note}</div>}
           <div className="muted small">{fmtDT(c.created_at)} · {c.creator?.full_name || c.creator?.email}</div>
           <div className="row wrap">

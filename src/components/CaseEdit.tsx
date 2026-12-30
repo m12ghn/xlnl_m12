@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BUCKET, cachedErrors, loadErrors, supabase, syncCase, caseCode, type Case, type Media } from '../supabase';
+import { BUCKET, cachedErrors, loadErrors, supabase, syncCase, caseCode, WAREHOUSES, type Case, type Media } from '../supabase';
 import Camera, { type Shot } from './Camera';
 import { fileToShot } from '../pick';
 
@@ -8,6 +8,7 @@ type Added = Shot & { path?: string }; // path có rồi = đã tải lên, lưu
 /** Sửa mã đơn, lỗi, ghi chú, hình/clip của phiếu đã gửi. */
 export default function CaseEdit({ c, onClose, onSaved }: { c: Case; onClose: () => void; onSaved: (msg: string) => void }) {
   const [order, setOrder] = useState(c.order_code);
+  const [warehouse, setWarehouse] = useState(c.warehouse ?? '');
   const [errors, setErrors] = useState<string[]>(cachedErrors);
   const [label, setLabel] = useState(c.error_label);
   const [note, setNote] = useState(c.note ?? '');
@@ -39,7 +40,7 @@ export default function CaseEdit({ c, onClose, onSaved }: { c: Case; onClose: ()
   };
 
   const codes = [...new Set(order.toUpperCase().split(',').map((o) => o.trim()).filter(Boolean))];
-  const bad = !codes.length ? 'Nhập mã đơn' : codes.length > 5 ? 'Tối đa 5 mã đơn' : !label.trim() ? 'Chọn lỗi' : !total ? 'Phiếu phải có ít nhất 1 hình/clip' : total > 10 ? 'Tối đa 10 file mỗi phiếu' : '';
+  const bad = !warehouse ? 'Chọn kho' : !codes.length ? 'Nhập mã đơn' : codes.length > 5 ? 'Tối đa 5 mã đơn' : !label.trim() ? 'Chọn lỗi' : !total ? 'Phiếu phải có ít nhất 1 hình/clip' : total > 10 ? 'Tối đa 10 file mỗi phiếu' : '';
 
   const save = async () => {
     setBusy(true); setErr('');
@@ -55,7 +56,7 @@ export default function CaseEdit({ c, onClose, onSaved }: { c: Case; onClose: ()
       media.push({ path: s.path, type: s.type });
     }
     const { data, error } = await supabase.from('cases')
-      .update({ order_code: codes.join(', '), error_label: label.trim(), note: note.trim() || null, media })
+      .update({ order_code: codes.join(', '), warehouse, error_label: label.trim(), note: note.trim() || null, media })
       .eq('id', c.id).select('id');
     if (error || !data?.length) { setBusy(false); setErr(error?.message ?? 'Bạn không có quyền sửa phiếu này'); return; }
     const warn = await syncCase(c.id);
@@ -64,6 +65,12 @@ export default function CaseEdit({ c, onClose, onSaved }: { c: Case; onClose: ()
 
   return (
     <div>
+      <label>Kho
+        <select value={warehouse} onChange={(e) => setWarehouse(e.target.value)}>
+          <option value="">— Chọn kho —</option>
+          {WAREHOUSES.map((w) => <option key={w}>{w}</option>)}
+        </select>
+      </label>
       <label>Mã đơn (nhiều mã cách nhau dấu phẩy)
         <input value={order} autoCapitalize="characters" onChange={(e) => setOrder(e.target.value)} />
       </label>

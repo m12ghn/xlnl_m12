@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.6.0 – 30/12/2026
+- Chọn kho (HCM20, Sóng Thần, Tân Kim), ghi cột D. migration-006.
+- Ghi vào tab theo cột Sheet của `config_loi` (01., 05.); đổi loại lỗi thì chuyển dòng sang tab mới.
+
 ## 0.5.0 – 30/12/2026
 - Sửa phiếu: bỏ, chụp/quay thêm hoặc chọn thêm hình/clip. migration-005.
 

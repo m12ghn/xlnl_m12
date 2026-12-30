@@ -1,8 +1,8 @@
-// POST /api/case-sync { id } — ghi 1 phiếu XLNL vào tab "Log" của Google Sheet (trùng ID thì ghi đè).
+// POST /api/case-sync { id } — ghi 1 phiếu XLNL vào tab theo loại lỗi (trùng ID thì ghi đè).
 // Đọc Supabase bằng token người dùng (RLS), không dùng service_role. Chưa đặt XLNL_SHEET_ID thì bỏ qua.
-import { googleToken, upsertSheetRow } from './_google.js';
+import { googleToken } from './_google.js';
+import { errorName, writeCase } from './_case-sheet.js';
 
-const HEADER = ['Thời gian', 'Mã phiếu', 'Mã đơn', 'Lỗi', 'Ghi chú', 'Người ghi nhận (email)', 'Số hình/clip', 'Link hình/clip', 'ID'];
 const MEDIA_OK = /^\d{4}-\d{2}\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/i;
 
 export default async function handler(req, res) {
@@ -22,11 +22,11 @@ export default async function handler(req, res) {
   if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) return res.status(400).json({ ok: false, error: 'không xác định được địa chỉ app' });
   const links = a.media.map((m) => m?.path).filter((p) => MEDIA_OK.test(p)).map((p) => `https://${host}/m?p=${encodeURIComponent(p)}`);
   const time = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }).format(new Date(a.created_at));
-  // valueInputOption=RAW trong upsertSheetRow nên chữ người dùng gõ không bị chạy thành công thức
-  const row = [time, `XL-${String(a.code).padStart(4, '0')}`, a.order_code, a.error_label, a.note || '', a.creator?.email || '', links.length, links.join('\n'), a.id];
+  // ghi dạng chuỗi thuần nên chữ người dùng gõ không bị chạy thành công thức
+  const row = [time, `XL-${String(a.code).padStart(4, '0')}`, a.order_code, a.warehouse || '', errorName(a.error_label), a.note || '', a.creator?.email || '', links.length, links.join('\n'), a.id];
   try {
     const token = await googleToken(JSON.parse(process.env.GOOGLE_SA_JSON));
-    await upsertSheetRow({ token, sheetId, tab: 'Log', header: HEADER, row, idCol: 8 });
+    await writeCase({ token, sheetId, errorLabel: a.error_label, row });
     return res.json({ ok: true });
   } catch (e) {
     return res.status(502).json({ ok: false, error: e.message || 'lỗi ghi Google Sheet' });

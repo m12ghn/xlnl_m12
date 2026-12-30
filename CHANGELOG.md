@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.5.0 – 30/12/2026
+- Sửa phiếu: bỏ, chụp/quay thêm hoặc chọn thêm hình/clip. migration-005.
+
 ## 0.4.0 – 30/12/2026
 - Sửa phiếu đã gửi (mã đơn, lỗi, ghi chú): chỉ người đăng và huynq@ghn.vn. migration-004.
 

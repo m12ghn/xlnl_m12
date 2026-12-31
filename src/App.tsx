@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { BUCKET, configured, supabase, WAREHOUSES } from './supabase';
 import CaseForm from './components/CaseForm';
 import CaseList from './components/CaseList';
+import InstallHint from './components/InstallHint';
 
 /** Tạo hồ sơ lần đầu; trả lỗi nếu tài khoản không được dùng app. */
 async function ensureProfile(s: Session): Promise<string | null> {
@@ -68,6 +69,7 @@ export default function App() {
         <h1>XLNL M12</h1>
         <p className="muted">Chụp hình, quay clip xử lý ngoại lệ</p>
         <button className="btn primary big" onClick={login}>Đăng nhập bằng Google</button>
+        <InstallHint />
       </div>
     );
   }
@@ -114,6 +116,7 @@ export default function App() {
         </select>
       </label>
       {khoErr && <p className="err">{khoErr}</p>}
+      <InstallHint />
       <nav>
         <button className={tab === 'new' ? 'active' : ''} onClick={() => setTab('new')}>📷 Ghi nhận</button>
         <button className={tab === 'list' ? 'active' : ''} onClick={() => setTab('list')}>📋 Đã gửi</button>

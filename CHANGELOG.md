@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.0 – 31/12/2026
+- Nút/hướng dẫn cài app ra màn hình chính.
+
 ## 0.9.1 – 31/12/2026
 - Hiện phần trăm khi tải hình/clip; mạng đứng 30 giây thì báo lỗi để gửi lại, không treo mãi.
 

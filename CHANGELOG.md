@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.7.0 – 31/12/2026
+- Chọn kho sau khi đăng nhập, lưu theo tài khoản; đổi được ở đầu trang. migration-007.
+
 ## 0.6.0 – 30/12/2026
 - Chọn kho (HCM20, Sóng Thần, Tân Kim), ghi cột D. migration-006.
 - Ghi vào tab theo cột Sheet của `config_loi` (01., 05.); đổi loại lỗi thì chuyển dòng sang tab mới.

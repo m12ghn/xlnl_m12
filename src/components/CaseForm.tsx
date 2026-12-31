@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BUCKET, cachedErrors, caseCode, loadErrors, supabase, syncCase, WAREHOUSES, type Media } from '../supabase';
+import { BUCKET, cachedErrors, caseCode, loadErrors, supabase, syncCase, type Media } from '../supabase';
 import Camera, { type Shot } from './Camera';
 import Scanner from './Scanner';
 import { fileToShot } from '../pick';
@@ -7,8 +7,7 @@ import { fileToShot } from '../pick';
 const OTHER = 'other';
 type Item = Shot & { path?: string }; // path có rồi = đã tải lên, gửi lại không tải trùng
 
-export default function CaseForm({ userId, active }: { userId: string; active: boolean }) {
-  const [warehouse, setWarehouse] = useState(() => localStorage.getItem('xlnl-kho') ?? ''); // nhớ kho lần trước
+export default function CaseForm({ userId, warehouse, active }: { userId: string; warehouse: string; active: boolean }) {
   const [orders, setOrders] = useState(['']);
   const [scanAt, setScanAt] = useState(0); // ô mã đơn đang quét
   const [errors, setErrors] = useState<string[]>(cachedErrors);
@@ -32,7 +31,7 @@ export default function CaseForm({ userId, active }: { userId: string; active: b
   const codes = [...new Set(orders.map((o) => o.trim()).filter(Boolean))];
   const setOrderAt = (i: number, v: string) => setOrders((list) => list.map((o, x) => (x === i ? v.toUpperCase().replace(/,/g, '').slice(0, 64) : o)));
   const label = picked === OTHER ? otherText.trim() : picked;
-  const missing = !warehouse ? 'Chọn kho' : !codes.length ? 'Nhập hoặc quét mã đơn' : !shots.length ? 'Chụp hình hoặc quay clip' : !label ? 'Chọn lỗi' : '';
+  const missing = !codes.length ? 'Nhập hoặc quét mã đơn' : !shots.length ? 'Chụp hình hoặc quay clip' : !label ? 'Chọn lỗi' : '';
 
   const remove = (i: number) => { URL.revokeObjectURL(shots[i].url); setShots(shots.filter((_, x) => x !== i)); };
 
@@ -84,13 +83,6 @@ export default function CaseForm({ userId, active }: { userId: string; active: b
 
   return (
     <form className="card" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <label>Kho *
-        <select value={warehouse} onChange={(e) => { setWarehouse(e.target.value); localStorage.setItem('xlnl-kho', e.target.value); }}>
-          <option value="">— Chọn kho —</option>
-          {WAREHOUSES.map((w) => <option key={w}>{w}</option>)}
-        </select>
-      </label>
-
       <div className="field">1. Mã đơn *
         {orders.map((o, i) => (
           <span className="row" key={i}>

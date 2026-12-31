@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { BUCKET, configured, supabase } from './supabase';
+import { BUCKET, configured, supabase, WAREHOUSES } from './supabase';
 import CaseForm from './components/CaseForm';
 import CaseList from './components/CaseList';
 
@@ -33,6 +33,8 @@ export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [denied, setDenied] = useState<string | null | undefined>(undefined);
   const [tab, setTab] = useState<'new' | 'list'>('new');
+  const [warehouse, setWarehouse] = useState<string | null | undefined>(undefined); // undefined = đang tải
+  const [khoErr, setKhoErr] = useState('');
   const uid = session?.user.id;
 
   useEffect(() => {
@@ -41,7 +43,16 @@ export default function App() {
   }, []);
   useEffect(() => {
     setDenied(undefined);
-    if (session) ensureProfile(session).then(setDenied);
+    setWarehouse(undefined);
+    if (!session) return;
+    ensureProfile(session).then(async (problem) => {
+      if (!problem) {
+        const { data, error } = await supabase.from('profiles').select('warehouse').eq('id', session.user.id).single();
+        if (error) problem = 'Không đọc được hồ sơ: ' + error.message;
+        else setWarehouse(data.warehouse);
+      }
+      setDenied(problem);
+    });
   }, [uid]);
 
   if (!configured) return <p className="center">Thiếu biến VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY.</p>;
@@ -73,6 +84,23 @@ export default function App() {
   const media = window.location.pathname === '/m' ? new URLSearchParams(window.location.search).get('p') : null;
   if (media) return <MediaRedirect path={media} />;
 
+  const saveKho = async (w: string) => {
+    setKhoErr('');
+    const { error } = await supabase.from('profiles').update({ warehouse: w }).eq('id', session.user.id);
+    if (error) setKhoErr('Không lưu được kho: ' + error.message);
+    else setWarehouse(w);
+  };
+  if (!warehouse) {
+    return (
+      <div className="login card">
+        <h1>Bạn làm ở kho nào?</h1>
+        <p className="muted">Chọn một lần, lần sau app tự nhớ.</p>
+        {WAREHOUSES.map((w) => <button key={w} className="btn big" onClick={() => saveKho(w)}>{w}</button>)}
+        {khoErr && <p className="err">{khoErr}</p>}
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       <header>
@@ -80,12 +108,18 @@ export default function App() {
         <span className="muted small who">{session.user.email}</span>
         <button className="link" onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
       </header>
+      <label>Kho
+        <select value={warehouse} onChange={(e) => saveKho(e.target.value)}>
+          {WAREHOUSES.map((w) => <option key={w}>{w}</option>)}
+        </select>
+      </label>
+      {khoErr && <p className="err">{khoErr}</p>}
       <nav>
         <button className={tab === 'new' ? 'active' : ''} onClick={() => setTab('new')}>📷 Ghi nhận</button>
         <button className={tab === 'list' ? 'active' : ''} onClick={() => setTab('list')}>📋 Đã gửi</button>
       </nav>
       {/* giữ form khi chuyển tab để không mất hình đang chụp */}
-      <div hidden={tab !== 'new'}><CaseForm userId={session.user.id} active={tab === 'new'} /></div>
+      <div hidden={tab !== 'new'}><CaseForm userId={session.user.id} warehouse={warehouse} active={tab === 'new'} /></div>
       {tab === 'list' && <CaseList userId={session.user.id} email={session.user.email ?? ''} />}
     </div>
   );

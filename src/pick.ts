@@ -10,18 +10,23 @@ export function nowText() {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-/** In ngày giờ hiện tại ở góc dưới phải. */
+let place = ''; // toạ độ hiện tại, camera cập nhật
+export const setPlace = (text: string) => { place = text; };
+
+/** In ngày giờ (và toạ độ nếu có) ở góc dưới phải. */
 export function stamp(g: CanvasRenderingContext2D, w: number, h: number) {
-  const text = nowText();
-  const size = Math.max(16, Math.round(Math.min(w, h) * 0.04));
+  const lines = [nowText(), place].filter(Boolean);
+  const size = Math.max(16, Math.round(Math.min(w, h) * 0.035));
   g.font = `bold ${size}px sans-serif`;
   g.textAlign = 'right';
   g.textBaseline = 'bottom';
   const pad = Math.round(size * 0.4);
+  const width = Math.max(...lines.map((t) => g.measureText(t).width));
+  const height = lines.length * (size + pad) + pad;
   g.fillStyle = 'rgba(0,0,0,.55)';
-  g.fillRect(w - g.measureText(text).width - pad * 3, h - size - pad * 3, g.measureText(text).width + pad * 2, size + pad * 2);
+  g.fillRect(w - width - pad * 3, h - height - pad, width + pad * 2, height);
   g.fillStyle = '#fff';
-  g.fillText(text, w - pad * 2, h - pad * 2);
+  lines.forEach((t, i) => g.fillText(t, w - pad * 2, h - pad * 2 - (lines.length - 1 - i) * (size + pad)));
 }
 
 /** Vẽ ảnh lên canvas để thu nhỏ (tối đa 1600px) và đổi sang JPEG. */

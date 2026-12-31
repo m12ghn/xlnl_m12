@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { nowText, stamp, toJpeg } from '../pick';
+import { nowText, setPlace, stamp, toJpeg } from '../pick';
 
 export const MAX_SECONDS = 30;
 export type Shot = { blob: Blob; type: 'image' | 'video'; ext: string; url: string };
@@ -14,6 +14,20 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
   const [sec, setSec] = useState<number | null>(null); // khác null = đang quay
   const [err, setErr] = useState('');
   const [now, setNow] = useState(nowText);
+  const [gps, setGps] = useState({ text: '', note: 'Đang định vị…' });
+  useEffect(() => {
+    if (!navigator.geolocation) { setGps({ text: '', note: 'Máy không hỗ trợ định vị' }); return; }
+    const id = navigator.geolocation.watchPosition(
+      ({ coords: c }) => {
+        const text = `${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)} (±${Math.round(c.accuracy)} m)`;
+        setPlace(text);
+        setGps({ text, note: '' });
+      },
+      (e) => setGps((g) => (g.text ? g : { text: '', note: e.code === 1 ? 'Chưa cho phép định vị' : 'Không lấy được vị trí' })),
+      { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
+    );
+    return () => { navigator.geolocation.clearWatch(id); setPlace(''); };
+  }, []);
   useEffect(() => { const t = setInterval(() => setNow(nowText()), 500); return () => clearInterval(t); }, []);
 
   useEffect(() => {
@@ -85,7 +99,7 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
       <button type="button" className="btn back" aria-label="Quay lại" disabled={recording} onClick={onClose}>←</button>
       <div className="cam-view">
         <video ref={video} autoPlay playsInline muted />
-        <span className="cam-time">{now}</span>
+        <span className="cam-time">{now}<br />📍 {gps.text || gps.note}</span>
       </div>
       <canvas ref={canvas} aria-hidden style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />
       {err && <p className="err">{err}</p>}

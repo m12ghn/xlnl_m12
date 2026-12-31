@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.12.0 – 31/12/2026
+- Camera định vị: hiện toạ độ và in lên hình/clip.
+- Icon app ngoài màn hình chính mới (M12 XLNL).
+
 ## 0.11.1 – 31/12/2026
 - Khung camera hiện ngày giờ; thêm nút quay lại ở góc trái trên (camera và màn quét).
 

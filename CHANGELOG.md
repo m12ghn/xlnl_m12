@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.8.0 – 31/12/2026
+- Edge Function `xlnl-clip`: lấy link tạm của hình/clip bằng khóa `CLIP_KEY` (cho tiện ích lên phiếu QLRR).
+
 ## 0.7.0 – 31/12/2026
 - Chọn kho sau khi đăng nhập, lưu theo tài khoản; đổi được ở đầu trang. migration-007.
 

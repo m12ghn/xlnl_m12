@@ -15,7 +15,7 @@ const signOutHere = async () => {
   await supabase.auth.signOut({ scope: 'local' });
 };
 let kicking = false;
-/** Phiên cũ hơn mốc đăng nhập lại: đăng xuất máy này và coi như chưa đăng nhập. */
+/** Phiên quá 3 ngày hoặc cũ hơn mốc đăng nhập lại: đăng xuất máy này và coi như chưa đăng nhập. */
 function usable(s: Session | null): Session | null {
   if (!s || !isOldSession(s.access_token)) return s;
   if (!kicking) {
@@ -68,7 +68,7 @@ export default function App() {
   const uid = session?.user.id;
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(usable(s)));
+    const { data } = supabase.auth.onAuthStateChange((e, s) => setSession(e === 'INITIAL_SESSION' ? usable(s) : s)); // chỉ xét hạn lúc mở app, không cắt ngang khi đang chụp
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {

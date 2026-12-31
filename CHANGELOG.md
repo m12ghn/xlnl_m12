@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.18.0 – 01/01/2027
+- Đăng nhập có hạn 3 ngày, chỉ kiểm tra lúc mở hoặc tải lại app.
+
 ## 0.17.0 – 01/01/2027
 - Mọi máy đăng nhập lại một lần (chỉ XLNL); nút Đăng xuất chỉ đăng xuất máy đang bấm.
 

@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.17.0 – 01/01/2027
+- Mọi máy đăng nhập lại một lần (chỉ XLNL); nút Đăng xuất chỉ đăng xuất máy đang bấm.
+
 ## 0.16.0 – 01/01/2027
 - Nhật ký hoạt động và lỗi của app (bảng xlnl.app_events, migration-008); mất mạng thì gửi sau.
 

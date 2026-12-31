@@ -7,6 +7,24 @@ import InstallHint from './components/InstallHint';
 import { isNetworkError, retryNetwork } from './retry';
 import { takeLoginError } from './login';
 import { flushLog, logEvent, rememberWho } from './log';
+import { isOldSession } from './relogin';
+
+// scope 'local': chỉ đăng xuất app này trên máy này, không đụng máy khác hay BTBD/FleetOps
+const signOutHere = async () => {
+  await Promise.race([logEvent('dang_xuat'), new Promise((r) => setTimeout(r, 2000))]);
+  await supabase.auth.signOut({ scope: 'local' });
+};
+let kicking = false;
+/** Phiên cũ hơn mốc đăng nhập lại: đăng xuất máy này và coi như chưa đăng nhập. */
+function usable(s: Session | null): Session | null {
+  if (!s || !isOldSession(s.access_token)) return s;
+  if (!kicking) {
+    kicking = true;
+    // chạy sau, không gọi Supabase ngay trong callback onAuthStateChange
+    setTimeout(() => signOutHere().finally(() => { kicking = false; }), 0);
+  }
+  return null;
+}
 
 // Đọc lỗi đăng nhập ngay khi mở trang, rồi xoá khỏi địa chỉ để lần đăng nhập sau không mang theo
 const loginError = takeLoginError(window.location.href);
@@ -50,7 +68,7 @@ export default function App() {
   const uid = session?.user.id;
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(usable(s)));
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
@@ -81,7 +99,7 @@ export default function App() {
   // Đang ở màn hình đăng nhập mà bấm quay lại / mở lại app: đọc lại phiên đã lưu trên máy
   useEffect(() => {
     if (session !== null) return;
-    const recheck = () => { supabase.auth.getSession().then(({ data }) => { if (data.session) { logEvent('khoi_phuc_phien'); setSession(data.session); } }); };
+    const recheck = () => { supabase.auth.getSession().then(({ data }) => { const s = usable(data.session); if (s) { logEvent('khoi_phuc_phien'); setSession(s); } }); };
     window.addEventListener('pageshow', recheck);
     document.addEventListener('visibilitychange', recheck);
     return () => {
@@ -96,12 +114,6 @@ export default function App() {
     window.addEventListener('online', again);
     return () => window.removeEventListener('online', again);
   }, [denied]);
-
-  // ghi log trước (cần phiên còn hiệu lực), chờ tối đa 2 giây rồi mới đăng xuất
-  const logout = async () => {
-    await Promise.race([logEvent('dang_xuat'), new Promise((r) => setTimeout(r, 2000))]);
-    await supabase.auth.signOut();
-  };
 
   if (!configured) return <p className="center">Thiếu biến VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY.</p>;
   if (session === undefined) return <p className="center">Đang tải…</p>;
@@ -128,7 +140,7 @@ export default function App() {
       <div className="login card">
         <p className="err">{isNetworkError(denied) ? 'Mất kết nối mạng. Kiểm tra Wi-Fi, 4G hoặc VPN rồi thử lại.' : denied}</p>
         <button className="btn primary big" onClick={() => setAttempt((n) => n + 1)}>Thử lại</button>
-        <button className="btn" onClick={logout}>Đăng xuất</button>
+        <button className="btn" onClick={signOutHere}>Đăng xuất</button>
       </div>
     );
   }
@@ -158,7 +170,7 @@ export default function App() {
       <header>
         <strong>XLNL M12</strong>
         <span className="muted small who">{session.user.email}</span>
-        <button className="link" onClick={logout}>Đăng xuất</button>
+        <button className="link" onClick={signOutHere}>Đăng xuất</button>
       </header>
       <label>Kho
         <select value={warehouse} onChange={(e) => saveKho(e.target.value)}>

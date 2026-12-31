@@ -9,7 +9,7 @@ const sameKey = async (a: string, b: string) => {
 };
 
 Deno.serve(async (req) => {
-  const key = Deno.env.get('CLIP_KEY') ?? '';
+  const key = (Deno.env.get('CLIP_KEY') ?? '').trim(); // dán khóa dễ dính ký tự xuống dòng
   // Chưa đặt khóa (hoặc ngắn hơn 32 ký tự) thì từ chối hết
   if (req.method !== 'POST' || key.length < 32 || !(await sameKey(req.headers.get('x-clip-key') ?? '', key))) {
     return new Response(null, { status: 401 });

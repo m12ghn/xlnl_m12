@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.16.0 – 01/01/2027
+- Nhật ký hoạt động và lỗi của app (bảng xlnl.app_events, migration-008); mất mạng thì gửi sau.
+
 ## 0.15.0 – 01/01/2027
 - Đăng nhập: quay lại trang đăng nhập thì tự đọc lại phiên; hiện lý do khi đăng nhập lỗi; ghi số phiên bản.
 

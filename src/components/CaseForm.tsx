@@ -3,6 +3,7 @@ import { cachedErrors, caseCode, loadErrors, supabase, syncCase, uploadFile, typ
 import Camera, { type Shot } from './Camera';
 import Scanner from './Scanner';
 import { fileToShot } from '../pick';
+import { logEvent } from '../log';
 
 const OTHER = 'other';
 type Item = Shot & { up?: Promise<string>; done?: boolean; pct?: number }; // up = đang/đã tải lên, không tải trùng
@@ -87,9 +88,10 @@ export default function CaseForm({ userId, warehouse, active }: { userId: string
       order_code: codes.join(', '), warehouse, error_label: label,
       note: note.trim() || null, media, created_by: userId,
     }).select('id,code').single();
-    if (error) { setBusy(''); setMsg({ ok: false, t: `Lưu lỗi: ${error.message}. Bấm Gửi lại.` }); return; }
+    if (error) { setBusy(''); setMsg({ ok: false, t: `Lưu lỗi: ${error.message}. Bấm Gửi lại.` }); logEvent('loi_luu_phieu', error.message); return; }
     const saved = `Đã lưu ${caseCode(data.code)} · đơn ${codes.join(', ')}`;
     setMsg({ ok: true, t: saved });
+    logEvent('tao_phieu', `${caseCode(data.code)} · ${codes.join(', ')} · ${label} · ${warehouse} · ${media.length} file`);
     // ghi sheet chạy ngầm, không bắt người dùng chờ
     syncCase(data.id).then((warn) => { if (warn) setMsg({ ok: false, t: `${saved} — chưa lên Google Sheet: ${warn}. Vào "Đã gửi" bấm "Ghi lại lên sheet".` }); });
     shots.forEach((s) => URL.revokeObjectURL(s.url));

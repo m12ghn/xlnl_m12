@@ -6,10 +6,14 @@ import CaseList from './components/CaseList';
 import InstallHint from './components/InstallHint';
 import { isNetworkError, retryNetwork } from './retry';
 import { takeLoginError } from './login';
+import { flushLog, logEvent, rememberWho } from './log';
 
 // Đọc lỗi đăng nhập ngay khi mở trang, rồi xoá khỏi địa chỉ để lần đăng nhập sau không mang theo
 const loginError = takeLoginError(window.location.href);
-if (loginError.message) window.history.replaceState(null, '', loginError.clean);
+if (loginError.message) {
+  window.history.replaceState(null, '', loginError.clean);
+  logEvent('loi_dang_nhap', loginError.message);
+}
 
 /** Tạo hồ sơ lần đầu; trả lỗi nếu tài khoản không được dùng app. */
 async function ensureProfile(s: Session): Promise<string | null> {
@@ -53,6 +57,8 @@ export default function App() {
     setDenied(undefined);
     setWarehouse(undefined);
     if (!session) return;
+    rememberWho(session.user.email ?? '');
+    logEvent('mo_app');
     let stale = false;
     let kho: string | null = null;
     retryNetwork(async () => {
@@ -65,14 +71,17 @@ export default function App() {
     }).then((problem) => {
       if (stale) return;
       if (!problem) setWarehouse(kho);
+      else logEvent('loi_ket_noi', problem);
+      flushLog();
       setDenied(problem);
     });
     return () => { stale = true; };
   }, [uid, attempt]);
+  useEffect(() => { if (session === null) logEvent('man_hinh_dang_nhap'); }, [session === null]);
   // Đang ở màn hình đăng nhập mà bấm quay lại / mở lại app: đọc lại phiên đã lưu trên máy
   useEffect(() => {
     if (session !== null) return;
-    const recheck = () => { supabase.auth.getSession().then(({ data }) => { if (data.session) setSession(data.session); }); };
+    const recheck = () => { supabase.auth.getSession().then(({ data }) => { if (data.session) { logEvent('khoi_phuc_phien'); setSession(data.session); } }); };
     window.addEventListener('pageshow', recheck);
     document.addEventListener('visibilitychange', recheck);
     return () => {
@@ -87,6 +96,12 @@ export default function App() {
     window.addEventListener('online', again);
     return () => window.removeEventListener('online', again);
   }, [denied]);
+
+  // ghi log trước (cần phiên còn hiệu lực), chờ tối đa 2 giây rồi mới đăng xuất
+  const logout = async () => {
+    await Promise.race([logEvent('dang_xuat'), new Promise((r) => setTimeout(r, 2000))]);
+    await supabase.auth.signOut();
+  };
 
   if (!configured) return <p className="center">Thiếu biến VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY.</p>;
   if (session === undefined) return <p className="center">Đang tải…</p>;
@@ -113,7 +128,7 @@ export default function App() {
       <div className="login card">
         <p className="err">{isNetworkError(denied) ? 'Mất kết nối mạng. Kiểm tra Wi-Fi, 4G hoặc VPN rồi thử lại.' : denied}</p>
         <button className="btn primary big" onClick={() => setAttempt((n) => n + 1)}>Thử lại</button>
-        <button className="btn" onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
+        <button className="btn" onClick={logout}>Đăng xuất</button>
       </div>
     );
   }
@@ -143,7 +158,7 @@ export default function App() {
       <header>
         <strong>XLNL M12</strong>
         <span className="muted small who">{session.user.email}</span>
-        <button className="link" onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
+        <button className="link" onClick={logout}>Đăng xuất</button>
       </header>
       <label>Kho
         <select value={warehouse} onChange={(e) => saveKho(e.target.value)}>

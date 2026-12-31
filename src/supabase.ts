@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { logEvent } from './log';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -36,6 +37,11 @@ export async function loadErrors(): Promise<string[]> {
 
 /** Ghi 1 phiếu lên Google Sheet. Trả thông báo lỗi hoặc null. */
 export async function syncCase(id: string): Promise<string | null> {
+  const warn = await sendCase(id);
+  if (warn) logEvent('loi_sheet', `${id}: ${warn}`);
+  return warn;
+}
+async function sendCase(id: string): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   if (!data.session) return 'hết phiên đăng nhập';
   try {
@@ -60,7 +66,12 @@ export async function uploadFile(path: string, blob: Blob, onProgress?: (percent
     const xhr = new XMLHttpRequest();
     let timer = 0;
     const alive = () => { clearTimeout(timer); timer = window.setTimeout(() => xhr.abort(), 30_000); };
-    const end = (err?: string) => { clearTimeout(timer); if (err) fail(new Error(err)); else ok(); };
+    const end = (err?: string) => {
+      clearTimeout(timer);
+      if (!err) return ok();
+      logEvent('loi_tai_file', `${path} (${Math.round(blob.size / 1024)} KB): ${err}`);
+      fail(new Error(err));
+    };
     xhr.open('POST', `${url}/storage/v1/object/${BUCKET}/${path}`);
     xhr.setRequestHeader('Authorization', `Bearer ${data.session?.access_token}`);
     xhr.setRequestHeader('apikey', anon);

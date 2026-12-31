@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BUCKET, cachedErrors, loadErrors, supabase, syncCase, caseCode, uploadFile, WAREHOUSES, type Case, type Media } from '../supabase';
 import Camera, { type Shot } from './Camera';
 import { fileToShot } from '../pick';
+import { logEvent } from '../log';
 
 type Added = Shot & { path?: string }; // path có rồi = đã tải lên, lưu lại không tải trùng
 
@@ -57,7 +58,13 @@ export default function CaseEdit({ c, onClose, onSaved }: { c: Case; onClose: ()
     const { data, error } = await supabase.from('cases')
       .update({ order_code: codes.join(', '), warehouse, error_label: label.trim(), note: note.trim() || null, media })
       .eq('id', c.id).select('id');
-    if (error || !data?.length) { setBusy(false); setErr(error?.message ?? 'Bạn không có quyền sửa phiếu này'); return; }
+    if (error || !data?.length) { setBusy(false); setErr(error?.message ?? 'Bạn không có quyền sửa phiếu này'); logEvent('loi_sua_phieu', `${caseCode(c.code)}: ${error?.message ?? 'không có quyền'}`); return; }
+    const changes = [
+      ['mã đơn', c.order_code, codes.join(', ')], ['kho', c.warehouse ?? '', warehouse],
+      ['lỗi', c.error_label, label.trim()], ['ghi chú', c.note ?? '', note.trim()],
+    ].filter(([, a, b]) => a !== b).map(([k, a, b]) => `${k}: "${a}" → "${b}"`);
+    if (added.length || kept.length !== c.media.length) changes.push(`file: bỏ ${c.media.length - kept.length}, thêm ${added.length}`);
+    logEvent('sua_phieu', `${caseCode(c.code)} · ${changes.join('; ') || 'không đổi'}`);
     const warn = await syncCase(c.id);
     onSaved(`Đã sửa ${caseCode(c.code)}` + (warn ? ` — chưa lên Google Sheet: ${warn}` : ''));
   };

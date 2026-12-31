@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nowText, setPlace, stamp, toJpeg } from '../pick';
 import { address } from '../place';
+import { logEvent } from '../log';
 
 export const MAX_SECONDS = 30;
 export type Shot = { blob: Blob; type: 'image' | 'video'; ext: string; url: string };
@@ -30,7 +31,10 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
         asked = { lat, lon, at: Date.now() };
         address(lat, lon).then((lines) => { if (lines) { found = true; show(lines); } });
       },
-      (e) => setGps((g) => (g.lines.length ? g : { lines: [], note: e.code === 1 ? 'Chưa cho phép định vị' : 'Không lấy được vị trí' })),
+      (e) => {
+        if (!found) logEvent('loi_dinh_vi', `${e.code}: ${e.message}`);
+        setGps((g) => (g.lines.length ? g : { lines: [], note: e.code === 1 ? 'Chưa cho phép định vị' : 'Không lấy được vị trí' }));
+      },
       { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
     );
     return () => { gone = true; navigator.geolocation.clearWatch(id); setPlace([]); };
@@ -48,7 +52,7 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
         video.current!.srcObject = s;
         setReady(true);
       })
-      .catch(() => setErr('Không mở được camera. Hãy cho phép trình duyệt dùng camera.'));
+      .catch((e) => { setErr('Không mở được camera. Hãy cho phép trình duyệt dùng camera.'); logEvent('loi_camera', `${e?.name}: ${e?.message}`); });
     return () => {
       gone = true;
       cancelAnimationFrame(frame.current);

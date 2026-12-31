@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BUCKET, cachedErrors, loadErrors, supabase, syncCase, caseCode, WAREHOUSES, type Case, type Media } from '../supabase';
+import { BUCKET, cachedErrors, loadErrors, supabase, syncCase, caseCode, uploadFile, WAREHOUSES, type Case, type Media } from '../supabase';
 import Camera, { type Shot } from './Camera';
 import { fileToShot } from '../pick';
 
@@ -49,8 +49,7 @@ export default function CaseEdit({ c, onClose, onSaved }: { c: Case; onClose: ()
     for (const s of added) {
       if (!s.path) {
         const path = `${month}/${crypto.randomUUID()}.${s.ext}`;
-        const { error: up } = await supabase.storage.from(BUCKET).upload(path, s.blob, { contentType: s.blob.type });
-        if (up) { setBusy(false); setErr(`Tải file lỗi: ${up.message}. Bấm Lưu lại.`); return; }
+        try { await uploadFile(path, s.blob); } catch (e) { setBusy(false); setErr(`Tải file lỗi: ${(e as Error).message}. Bấm Lưu lại.`); return; }
         s.path = path;
       }
       media.push({ path: s.path, type: s.type });

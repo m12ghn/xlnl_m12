@@ -52,3 +52,24 @@ export async function syncCase(id: string): Promise<string | null> {
     return 'mất kết nối mạng';
   }
 }
+
+/** Tải 1 file vào bucket, báo phần trăm; mạng đứng 30 giây thì báo lỗi thay vì treo mãi. */
+export async function uploadFile(path: string, blob: Blob, onProgress?: (percent: number) => void) {
+  const { data } = await supabase.auth.getSession();
+  await new Promise<void>((ok, fail) => {
+    const xhr = new XMLHttpRequest();
+    let timer = 0;
+    const alive = () => { clearTimeout(timer); timer = window.setTimeout(() => xhr.abort(), 30_000); };
+    const end = (err?: string) => { clearTimeout(timer); if (err) fail(new Error(err)); else ok(); };
+    xhr.open('POST', `${url}/storage/v1/object/${BUCKET}/${path}`);
+    xhr.setRequestHeader('Authorization', `Bearer ${data.session?.access_token}`);
+    xhr.setRequestHeader('apikey', anon);
+    xhr.setRequestHeader('Content-Type', blob.type);
+    xhr.upload.onprogress = (e) => { alive(); if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100)); };
+    xhr.onload = () => end(xhr.status < 300 ? undefined : `máy chủ từ chối (${xhr.status})`);
+    xhr.onerror = () => end('mất kết nối mạng');
+    xhr.onabort = () => end('mạng quá yếu, không tải được');
+    alive();
+    xhr.send(blob);
+  });
+}

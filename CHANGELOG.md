@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.9.1 – 31/12/2026
+- Hiện phần trăm khi tải hình/clip; mạng đứng 30 giây thì báo lỗi để gửi lại, không treo mãi.
+
 ## 0.9.0 – 31/12/2026
 - Giảm chờ khi gửi: tải hình/clip lên ngầm ngay khi chụp/chọn; ghi Google Sheet chạy ngầm và đọc song song.
 - Clip quay trong app giảm còn 1,2 Mbps (file nhẹ hơn khoảng 40%).

@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { BUCKET, cachedErrors, caseCode, loadErrors, supabase, syncCase, type Media } from '../supabase';
+import { cachedErrors, caseCode, loadErrors, supabase, syncCase, uploadFile, type Media } from '../supabase';
 import Camera, { type Shot } from './Camera';
 import Scanner from './Scanner';
 import { fileToShot } from '../pick';
 
 const OTHER = 'other';
-type Item = Shot & { up?: Promise<string>; done?: boolean }; // up = đang/đã tải lên, không tải trùng
+type Item = Shot & { up?: Promise<string>; done?: boolean; pct?: number }; // up = đang/đã tải lên, không tải trùng
 
 /** Tải 1 file lên (chỉ 1 lần); lỗi thì lần gọi sau tải lại. */
-function upload(s: Item) {
+function upload(s: Item, onProgress: () => void) {
   return (s.up ??= (async () => {
     const path = `${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.${s.ext}`;
-    const { error } = await supabase.storage.from(BUCKET).upload(path, s.blob, { contentType: s.blob.type });
-    if (error) throw error;
+    await uploadFile(path, s.blob, (pct) => { s.pct = pct; onProgress(); });
     s.done = true;
     return path;
   })().catch((e) => { s.up = undefined; throw e; }));
@@ -40,9 +39,11 @@ export default function CaseForm({ userId, warehouse, active }: { userId: string
   }, [active]);
 
   // tải lên ngay khi vừa chụp/chọn, trong lúc người dùng còn đang chọn lỗi -> bấm Gửi là xong nhanh
-  const [, setUploaded] = useState(0);
-  useEffect(() => { shots.forEach((s) => { if (!s.done) upload(s).then(() => setUploaded((n) => n + 1), () => {}); }); }, [shots]);
+  const [, setTick] = useState(0); // vẽ lại khi phần trăm tải đổi
+  const redraw = () => setTick((n) => n + 1);
+  useEffect(() => { shots.forEach((s) => { if (!s.done) upload(s, redraw).then(redraw, redraw); }); }, [shots]);
   const pending = shots.filter((s) => !s.done).length;
+  const percent = Math.round(shots.reduce((a, s) => a + s.blob.size * (s.done ? 100 : s.pct ?? 0), 0) / (shots.reduce((a, s) => a + s.blob.size, 0) || 1));
 
   const codes = [...new Set(orders.map((o) => o.trim()).filter(Boolean))];
   const setOrderAt = (i: number, v: string) => setOrders((list) => list.map((o, x) => (x === i ? v.toUpperCase().replace(/,/g, '').slice(0, 64) : o)));
@@ -74,7 +75,7 @@ export default function CaseForm({ userId, warehouse, active }: { userId: string
     for (let i = 0; i < shots.length; i++) {
       setBusy(`Đang tải file ${i + 1}/${shots.length}…`);
       try {
-        media.push({ path: await upload(shots[i]), type: shots[i].type });
+        media.push({ path: await upload(shots[i], redraw), type: shots[i].type });
       } catch (e) {
         setBusy('');
         setMsg({ ok: false, t: `Tải file lỗi: ${(e as Error).message}. Hình vẫn còn, bấm Gửi lại.` });
@@ -145,9 +146,9 @@ export default function CaseForm({ userId, warehouse, active }: { userId: string
         <textarea rows={2} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
       </label>
 
-      {shots.length > 0 && !busy && <span className="muted small">{pending ? `Đang tải lên ngầm: còn ${pending} file` : '✓ Đã tải xong hình/clip'}</span>}
+      {shots.length > 0 && !busy && <span className="muted small">{pending ? `Đang tải lên: còn ${pending} file (${percent}%)` : '✓ Đã tải xong hình/clip'}</span>}
       {msg && <p role="status" className={msg.ok ? 'ok' : 'err'}>{msg.t}</p>}
-      <button className="btn primary big" disabled={!!missing || !!busy}>{busy || 'Gửi'}</button>
+      <button className="btn primary big" disabled={!!missing || !!busy}>{busy ? (busy.startsWith('Đang tải file') ? `${busy} ${percent}%` : busy) : 'Gửi'}</button>
       {missing && !busy && <span className="muted small">{missing}</span>}
 
       {open === 'scan' && <Scanner onClose={() => setOpen(null)} onResult={(t) => { setOrderAt(scanAt, t.trim()); setOpen(null); }} />}

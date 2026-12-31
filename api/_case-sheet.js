@@ -13,10 +13,11 @@ export async function writeCase({ token, sheetId, errorLabel, row }) {
   };
   const range = (tab, a1) => `/values/${encodeURIComponent(`'${tab.replace(/'/g, "''")}'!${a1}`)}`;
 
-  const config = (await call(range('config_loi', 'A2:C200'))).values || [];
+  const [cfg, meta] = await Promise.all([call(range('config_loi', 'A2:C200')), call('?fields=sheets.properties(title,sheetId)')]);
+  const config = cfg.values || [];
   // So theo tên lỗi (mã có thể bị đánh lại); "Khác (điền tay)" hoặc không thấy thì vào tab 1
   const no = Number(config.find((c) => plain(c[1]) === plain(errorLabel))?.[2]) || 1;
-  const tabs = (await call('?fields=sheets.properties(title,sheetId)')).sheets
+  const tabs = meta.sheets
     .map((s) => s.properties).filter((p) => /^\d+\./.test(p.title));
   const target = tabs.find((p) => parseInt(p.title, 10) === no);
   if (!target) throw new Error(`không thấy tab bắt đầu bằng "${String(no).padStart(2, '0')}."`);
@@ -24,8 +25,9 @@ export async function writeCase({ token, sheetId, errorLabel, row }) {
   const id = row[9];
   let found = null;
   let lastRow = 1;
-  for (const tab of tabs) {
-    const values = (await call(range(tab.title, 'A1:N'))).values || [];
+  const data = await Promise.all(tabs.map((tab) => call(range(tab.title, 'A1:N'))));
+  for (const [t, tab] of tabs.entries()) {
+    const values = data[t].values || [];
     const at = values.findIndex((v, i) => i > 0 && v[9] === id);
     if (at > 0 && (!found || tab === target)) found = { tab, at, values: values[at] };
     if (tab === target) values.forEach((v, i) => { if (v.slice(0, 10).some((x) => x !== '')) lastRow = i + 1; });

@@ -5,7 +5,18 @@ import Scanner from './Scanner';
 import { fileToShot } from '../pick';
 
 const OTHER = 'other';
-type Item = Shot & { path?: string }; // path có rồi = đã tải lên, gửi lại không tải trùng
+type Item = Shot & { up?: Promise<string>; done?: boolean }; // up = đang/đã tải lên, không tải trùng
+
+/** Tải 1 file lên (chỉ 1 lần); lỗi thì lần gọi sau tải lại. */
+function upload(s: Item) {
+  return (s.up ??= (async () => {
+    const path = `${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.${s.ext}`;
+    const { error } = await supabase.storage.from(BUCKET).upload(path, s.blob, { contentType: s.blob.type });
+    if (error) throw error;
+    s.done = true;
+    return path;
+  })().catch((e) => { s.up = undefined; throw e; }));
+}
 
 export default function CaseForm({ userId, warehouse, active }: { userId: string; warehouse: string; active: boolean }) {
   const [orders, setOrders] = useState(['']);
@@ -27,6 +38,11 @@ export default function CaseForm({ userId, warehouse, active }: { userId: string
     document.addEventListener('visibilitychange', refresh);
     return () => document.removeEventListener('visibilitychange', refresh);
   }, [active]);
+
+  // tải lên ngay khi vừa chụp/chọn, trong lúc người dùng còn đang chọn lỗi -> bấm Gửi là xong nhanh
+  const [, setUploaded] = useState(0);
+  useEffect(() => { shots.forEach((s) => { if (!s.done) upload(s).then(() => setUploaded((n) => n + 1), () => {}); }); }, [shots]);
+  const pending = shots.filter((s) => !s.done).length;
 
   const codes = [...new Set(orders.map((o) => o.trim()).filter(Boolean))];
   const setOrderAt = (i: number, v: string) => setOrders((list) => list.map((o, x) => (x === i ? v.toUpperCase().replace(/,/g, '').slice(0, 64) : o)));
@@ -55,17 +71,15 @@ export default function CaseForm({ userId, warehouse, active }: { userId: string
     if (missing || busy) return;
     setMsg(null);
     const media: Media[] = [];
-    const month = new Date().toISOString().slice(0, 7);
     for (let i = 0; i < shots.length; i++) {
-      const s = shots[i];
       setBusy(`Đang tải file ${i + 1}/${shots.length}…`);
-      if (!s.path) {
-        const path = `${month}/${crypto.randomUUID()}.${s.ext}`;
-        const { error } = await supabase.storage.from(BUCKET).upload(path, s.blob, { contentType: s.blob.type });
-        if (error) { setBusy(''); setMsg({ ok: false, t: `Tải file lỗi: ${error.message}. Hình vẫn còn, bấm Gửi lại.` }); return; }
-        s.path = path;
+      try {
+        media.push({ path: await upload(shots[i]), type: shots[i].type });
+      } catch (e) {
+        setBusy('');
+        setMsg({ ok: false, t: `Tải file lỗi: ${(e as Error).message}. Hình vẫn còn, bấm Gửi lại.` });
+        return;
       }
-      media.push({ path: s.path, type: s.type });
     }
     setBusy('Đang lưu…');
     const { data, error } = await supabase.from('cases').insert({
@@ -73,9 +87,10 @@ export default function CaseForm({ userId, warehouse, active }: { userId: string
       note: note.trim() || null, media, created_by: userId,
     }).select('id,code').single();
     if (error) { setBusy(''); setMsg({ ok: false, t: `Lưu lỗi: ${error.message}. Bấm Gửi lại.` }); return; }
-    setBusy('Đang ghi Google Sheet…');
-    const warn = await syncCase(data.id);
-    setMsg({ ok: true, t: `Đã lưu ${caseCode(data.code)} · đơn ${codes.join(', ')}` + (warn ? ` — chưa lên Google Sheet: ${warn}` : '') });
+    const saved = `Đã lưu ${caseCode(data.code)} · đơn ${codes.join(', ')}`;
+    setMsg({ ok: true, t: saved });
+    // ghi sheet chạy ngầm, không bắt người dùng chờ
+    syncCase(data.id).then((warn) => { if (warn) setMsg({ ok: false, t: `${saved} — chưa lên Google Sheet: ${warn}. Vào "Đã gửi" bấm "Ghi lại lên sheet".` }); });
     shots.forEach((s) => URL.revokeObjectURL(s.url));
     setOrders(['']); setPicked(''); setOtherText(''); setNote(''); setShots([]); setBusy('');
     orderRef.current?.focus();
@@ -130,6 +145,7 @@ export default function CaseForm({ userId, warehouse, active }: { userId: string
         <textarea rows={2} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
       </label>
 
+      {shots.length > 0 && !busy && <span className="muted small">{pending ? `Đang tải lên ngầm: còn ${pending} file` : '✓ Đã tải xong hình/clip'}</span>}
       {msg && <p role="status" className={msg.ok ? 'ok' : 'err'}>{msg.t}</p>}
       <button className="btn primary big" disabled={!!missing || !!busy}>{busy || 'Gửi'}</button>
       {missing && !busy && <span className="muted small">{missing}</span>}

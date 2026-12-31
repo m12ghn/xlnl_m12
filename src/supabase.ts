@@ -41,6 +41,7 @@ export async function syncCase(id: string): Promise<string | null> {
   try {
     const res = await fetch('/api/case-sync', {
       method: 'POST',
+      keepalive: true, // vẫn ghi nếu người dùng đóng app ngay sau khi gửi
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
       body: JSON.stringify({ id }),
     });

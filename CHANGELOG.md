@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.9.0 – 31/12/2026
+- Giảm chờ khi gửi: tải hình/clip lên ngầm ngay khi chụp/chọn; ghi Google Sheet chạy ngầm và đọc song song.
+- Clip quay trong app giảm còn 1,2 Mbps (file nhẹ hơn khoảng 40%).
+
 ## 0.8.0 – 31/12/2026
 - Edge Function `xlnl-clip`: lấy link tạm của hình/clip bằng khóa `CLIP_KEY` (cho tiện ích lên phiếu QLRR).
 

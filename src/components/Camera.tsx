@@ -49,7 +49,7 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
     const mime = ['video/mp4', 'video/webm;codecs=vp8', 'video/webm'].find((m) => window.MediaRecorder?.isTypeSupported(m));
     if (!mime) return setErr('Trình duyệt này không quay được clip. Hãy dùng Chrome hoặc Safari bản mới.');
     const chunks: Blob[] = [];
-    const r = new MediaRecorder(video.current!.srcObject as MediaStream, { mimeType: mime, videoBitsPerSecond: 2_000_000 });
+    const r = new MediaRecorder(video.current!.srcObject as MediaStream, { mimeType: mime, videoBitsPerSecond: 1_200_000 });
     r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     r.onstop = () => {
       setSec(null);

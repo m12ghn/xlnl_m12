@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.15.0 – 01/01/2027
+- Đăng nhập: quay lại trang đăng nhập thì tự đọc lại phiên; hiện lý do khi đăng nhập lỗi; ghi số phiên bản.
+
 ## 0.14.0 – 31/12/2026
 - Mất mạng lúc mở app: tự thử lại 2 lần, thêm nút "Thử lại", tự kết nối khi có mạng lại.
 

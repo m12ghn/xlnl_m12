@@ -5,6 +5,11 @@ import CaseForm from './components/CaseForm';
 import CaseList from './components/CaseList';
 import InstallHint from './components/InstallHint';
 import { isNetworkError, retryNetwork } from './retry';
+import { takeLoginError } from './login';
+
+// Đọc lỗi đăng nhập ngay khi mở trang, rồi xoá khỏi địa chỉ để lần đăng nhập sau không mang theo
+const loginError = takeLoginError(window.location.href);
+if (loginError.message) window.history.replaceState(null, '', loginError.clean);
 
 /** Tạo hồ sơ lần đầu; trả lỗi nếu tài khoản không được dùng app. */
 async function ensureProfile(s: Session): Promise<string | null> {
@@ -64,6 +69,17 @@ export default function App() {
     });
     return () => { stale = true; };
   }, [uid, attempt]);
+  // Đang ở màn hình đăng nhập mà bấm quay lại / mở lại app: đọc lại phiên đã lưu trên máy
+  useEffect(() => {
+    if (session !== null) return;
+    const recheck = () => { supabase.auth.getSession().then(({ data }) => { if (data.session) setSession(data.session); }); };
+    window.addEventListener('pageshow', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    return () => {
+      window.removeEventListener('pageshow', recheck);
+      document.removeEventListener('visibilitychange', recheck);
+    };
+  }, [session]);
   // Đang báo lỗi mà máy có mạng lại thì tự thử lại
   useEffect(() => {
     if (!denied || !isNetworkError(denied)) return;
@@ -85,6 +101,8 @@ export default function App() {
         <h1>XLNL M12</h1>
         <p className="muted">Chụp hình, quay clip xử lý ngoại lệ</p>
         <button className="btn primary big" onClick={login}>Đăng nhập bằng Google</button>
+        {loginError.message && <p className="err">{loginError.message}</p>}
+        <p className="muted small">Phiên bản {__APP_VERSION__}</p>
         <InstallHint />
       </div>
     );

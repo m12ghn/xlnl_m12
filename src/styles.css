@@ -34,4 +34,4 @@ label.file:focus-within { outline:2px solid var(--accent); } label.file.off { op
 .overlay .btn.back { align-self:flex-start; min-width:48px; min-height:44px; font-size:1.3rem; }
 .cam-view { position:relative; flex:1; min-height:0; width:100%; }
 .overlay .cam-view video { position:absolute; inset:0; width:100%; height:100%; }
-.cam-time { text-align:right; font-size:.85rem; position:absolute; right:8px; bottom:8px; padding:4px 8px; border-radius:6px; background:rgba(0,0,0,.55); font-weight:700; font-variant-numeric:tabular-nums; }
+.cam-time { position:absolute; right:10px; top:10px; max-width:90%; display:flex; flex-direction:column; align-items:flex-end; text-align:right; font-variant-numeric:tabular-nums; text-shadow:0 1px 4px #000, 0 0 2px #000; }

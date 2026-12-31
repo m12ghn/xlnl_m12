@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { nowText, setPlace, stamp, toJpeg } from '../pick';
+import { address } from '../place';
 
 export const MAX_SECONDS = 30;
 export type Shot = { blob: Blob; type: 'image' | 'video'; ext: string; url: string };
@@ -14,19 +15,25 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
   const [sec, setSec] = useState<number | null>(null); // khác null = đang quay
   const [err, setErr] = useState('');
   const [now, setNow] = useState(nowText);
-  const [gps, setGps] = useState({ text: '', note: 'Đang định vị…' });
+  const [gps, setGps] = useState<{ lines: string[]; note: string }>({ lines: [], note: 'Đang định vị…' });
   useEffect(() => {
-    if (!navigator.geolocation) { setGps({ text: '', note: 'Máy không hỗ trợ định vị' }); return; }
+    if (!navigator.geolocation) { setGps({ lines: [], note: 'Máy không hỗ trợ định vị' }); return; }
+    let gone = false;
+    let asked: { lat: number; lon: number; at: number } | null = null;
+    let found = false;
+    const show = (lines: string[]) => { if (!gone) { setPlace(lines); setGps({ lines, note: '' }); } };
     const id = navigator.geolocation.watchPosition(
-      ({ coords: c }) => {
-        const text = `${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)} (±${Math.round(c.accuracy)} m)`;
-        setPlace(text);
-        setGps({ text, note: '' });
+      ({ coords: { latitude: lat, longitude: lon } }) => {
+        if (!found) show([`${lat.toFixed(6)}, ${lon.toFixed(6)}`]); // toạ độ trong lúc chờ địa chỉ
+        // chỉ hỏi lại địa chỉ khi đi xa hơn ~30 m, cách nhau ít nhất 5 giây
+        if (asked && (Date.now() - asked.at < 5000 || (found && Math.hypot(lat - asked.lat, lon - asked.lon) < 0.0003))) return;
+        asked = { lat, lon, at: Date.now() };
+        address(lat, lon).then((lines) => { if (lines) { found = true; show(lines); } });
       },
-      (e) => setGps((g) => (g.text ? g : { text: '', note: e.code === 1 ? 'Chưa cho phép định vị' : 'Không lấy được vị trí' })),
+      (e) => setGps((g) => (g.lines.length ? g : { lines: [], note: e.code === 1 ? 'Chưa cho phép định vị' : 'Không lấy được vị trí' })),
       { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
     );
-    return () => { navigator.geolocation.clearWatch(id); setPlace(''); };
+    return () => { gone = true; navigator.geolocation.clearWatch(id); setPlace([]); };
   }, []);
   useEffect(() => { const t = setInterval(() => setNow(nowText()), 500); return () => clearInterval(t); }, []);
 
@@ -99,7 +106,7 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
       <button type="button" className="btn back" aria-label="Quay lại" disabled={recording} onClick={onClose}>←</button>
       <div className="cam-view">
         <video ref={video} autoPlay playsInline muted />
-        <span className="cam-time">{now}<br />📍 {gps.text || gps.note}</span>
+        <span className="cam-time">{[now, ...(gps.lines.length ? gps.lines : [gps.note])].map((t, i) => <span key={i}>{t}</span>)}</span>
       </div>
       <canvas ref={canvas} aria-hidden style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />
       {err && <p className="err">{err}</p>}

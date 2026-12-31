@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.13.0 – 31/12/2026
+- Ngày giờ và địa chỉ in ở góc trên phải theo mẫu; địa chỉ lấy từ OpenStreetMap, chưa lấy được thì in toạ độ.
+
 ## 0.12.0 – 31/12/2026
 - Camera định vị: hiện toạ độ và in lên hình/clip.
 - Icon app ngoài màn hình chính mới (M12 XLNL).

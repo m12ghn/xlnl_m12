@@ -3,30 +3,35 @@ import { MAX_SECONDS, type Shot } from './components/Camera';
 const MAX_BYTES = 50 * 1024 * 1024;
 const VIDEO_EXT: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
 
-/** dd/mm/yyyy hh:mm:ss theo đồng hồ máy. */
+/** Ví dụ "31 Dec 2026 at 15:10:51" theo đồng hồ máy. */
 export function nowText() {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+  return `${d.getDate()} ${month} ${d.getFullYear()} at ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-let place = ''; // toạ độ hiện tại, camera cập nhật
-export const setPlace = (text: string) => { place = text; };
+let place: string[] = []; // địa chỉ (hoặc toạ độ) hiện tại, camera cập nhật
+export const setPlace = (lines: string[]) => { place = lines; };
 
-/** In ngày giờ (và toạ độ nếu có) ở góc dưới phải. */
+/** In ngày giờ và vị trí ở góc trên phải, chữ trắng viền bóng. */
 export function stamp(g: CanvasRenderingContext2D, w: number, h: number) {
-  const lines = [nowText(), place].filter(Boolean);
-  const size = Math.max(16, Math.round(Math.min(w, h) * 0.035));
-  g.font = `bold ${size}px sans-serif`;
+  const lines = [nowText(), ...place];
+  const pad = Math.round(Math.min(w, h) * 0.04);
+  let size = Math.max(16, Math.round(Math.min(w, h) * 0.042));
+  g.font = `${size}px sans-serif`;
+  const widest = Math.max(...lines.map((t) => g.measureText(t).width));
+  if (widest > w - pad * 2) size = Math.floor((size * (w - pad * 2)) / widest); // địa chỉ dài thì thu chữ
+  g.save();
+  g.font = `${size}px sans-serif`;
   g.textAlign = 'right';
-  g.textBaseline = 'bottom';
-  const pad = Math.round(size * 0.4);
-  const width = Math.max(...lines.map((t) => g.measureText(t).width));
-  const height = lines.length * (size + pad) + pad;
-  g.fillStyle = 'rgba(0,0,0,.55)';
-  g.fillRect(w - width - pad * 3, h - height - pad, width + pad * 2, height);
+  g.textBaseline = 'top';
   g.fillStyle = '#fff';
-  lines.forEach((t, i) => g.fillText(t, w - pad * 2, h - pad * 2 - (lines.length - 1 - i) * (size + pad)));
+  g.shadowColor = 'rgba(0,0,0,.85)';
+  g.shadowBlur = size * 0.25;
+  g.shadowOffsetY = 1;
+  lines.forEach((t, i) => g.fillText(t, w - pad, pad + i * Math.round(size * 1.3)));
+  g.restore();
 }
 
 /** Vẽ ảnh lên canvas để thu nhỏ (tối đa 1600px) và đổi sang JPEG. */

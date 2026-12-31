@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { toJpeg } from '../pick';
+import { stamp, toJpeg } from '../pick';
 
 export const MAX_SECONDS = 30;
 export type Shot = { blob: Blob; type: 'image' | 'video'; ext: string; url: string };
@@ -8,6 +8,8 @@ export type Shot = { blob: Blob; type: 'image' | 'video'; ext: string; url: stri
 export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) => void; onClose: () => void; count: number }) {
   const video = useRef<HTMLVideoElement>(null);
   const rec = useRef<MediaRecorder | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null); // clip quay từ canvas để in được ngày giờ
+  const frame = useRef(0);
   const [ready, setReady] = useState(false);
   const [sec, setSec] = useState<number | null>(null); // khác null = đang quay
   const [err, setErr] = useState('');
@@ -26,6 +28,7 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
       .catch(() => setErr('Không mở được camera. Hãy cho phép trình duyệt dùng camera.'));
     return () => {
       gone = true;
+      cancelAnimationFrame(frame.current);
       if (rec.current?.state === 'recording') { rec.current.onstop = null; rec.current.stop(); }
       stream?.getTracks().forEach((t) => t.stop());
     };
@@ -40,7 +43,7 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
 
   const photo = () => {
     const v = video.current!;
-    toJpeg(v, v.videoWidth, v.videoHeight)
+    toJpeg(v, v.videoWidth, v.videoHeight, true)
       .then((b) => onShot({ blob: b, type: 'image', ext: 'jpg', url: URL.createObjectURL(b) }))
       .catch(() => setErr('Không chụp được, hãy thử lại.'));
   };
@@ -49,9 +52,21 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
     const mime = ['video/mp4', 'video/webm;codecs=vp8', 'video/webm'].find((m) => window.MediaRecorder?.isTypeSupported(m));
     if (!mime) return setErr('Trình duyệt này không quay được clip. Hãy dùng Chrome hoặc Safari bản mới.');
     const chunks: Blob[] = [];
-    const r = new MediaRecorder(video.current!.srcObject as MediaStream, { mimeType: mime, videoBitsPerSecond: 1_200_000 });
+    const v = video.current!;
+    let source = v.srcObject as MediaStream;
+    const c = canvas.current!;
+    if (c.captureStream) {
+      c.width = v.videoWidth;
+      c.height = v.videoHeight;
+      const g = c.getContext('2d')!;
+      const draw = () => { g.drawImage(v, 0, 0, c.width, c.height); stamp(g, c.width, c.height); frame.current = requestAnimationFrame(draw); };
+      draw();
+      source = c.captureStream(30);
+    }
+    const r = new MediaRecorder(source, { mimeType: mime, videoBitsPerSecond: 1_200_000 });
     r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     r.onstop = () => {
+      cancelAnimationFrame(frame.current);
       setSec(null);
       const type = mime.split(';')[0];
       const blob = new Blob(chunks, { type });
@@ -66,6 +81,7 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
   return (
     <div className="overlay">
       <video ref={video} autoPlay playsInline muted />
+      <canvas ref={canvas} aria-hidden style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />
       {err && <p className="err">{err}</p>}
       <p aria-live="polite">{recording ? `● Đang quay ${sec}/${MAX_SECONDS} giây` : `Đã có ${count} file`}</p>
       <div className="cam-actions">

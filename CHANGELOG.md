@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.11.0 – 31/12/2026
+- In ngày giờ lên hình chụp và clip quay trong app.
+
 ## 0.10.0 – 31/12/2026
 - Nút/hướng dẫn cài app ra màn hình chính.
 

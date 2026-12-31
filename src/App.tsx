@@ -4,6 +4,7 @@ import { BUCKET, configured, supabase, WAREHOUSES } from './supabase';
 import CaseForm from './components/CaseForm';
 import CaseList from './components/CaseList';
 import InstallHint from './components/InstallHint';
+import { isNetworkError, retryNetwork } from './retry';
 
 /** Tạo hồ sơ lần đầu; trả lỗi nếu tài khoản không được dùng app. */
 async function ensureProfile(s: Session): Promise<string | null> {
@@ -36,6 +37,7 @@ export default function App() {
   const [tab, setTab] = useState<'new' | 'list'>('new');
   const [warehouse, setWarehouse] = useState<string | null | undefined>(undefined); // undefined = đang tải
   const [khoErr, setKhoErr] = useState('');
+  const [attempt, setAttempt] = useState(0); // tăng lên để thử kết nối lại
   const uid = session?.user.id;
 
   useEffect(() => {
@@ -46,15 +48,29 @@ export default function App() {
     setDenied(undefined);
     setWarehouse(undefined);
     if (!session) return;
-    ensureProfile(session).then(async (problem) => {
-      if (!problem) {
-        const { data, error } = await supabase.from('profiles').select('warehouse').eq('id', session.user.id).single();
-        if (error) problem = 'Không đọc được hồ sơ: ' + error.message;
-        else setWarehouse(data.warehouse);
-      }
+    let stale = false;
+    let kho: string | null = null;
+    retryNetwork(async () => {
+      const problem = await ensureProfile(session);
+      if (problem) return problem;
+      const { data, error } = await supabase.from('profiles').select('warehouse').eq('id', session.user.id).single();
+      if (error) return 'Không đọc được hồ sơ: ' + error.message;
+      kho = data.warehouse;
+      return null;
+    }).then((problem) => {
+      if (stale) return;
+      if (!problem) setWarehouse(kho);
       setDenied(problem);
     });
-  }, [uid]);
+    return () => { stale = true; };
+  }, [uid, attempt]);
+  // Đang báo lỗi mà máy có mạng lại thì tự thử lại
+  useEffect(() => {
+    if (!denied || !isNetworkError(denied)) return;
+    const again = () => setAttempt((n) => n + 1);
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [denied]);
 
   if (!configured) return <p className="center">Thiếu biến VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY.</p>;
   if (session === undefined) return <p className="center">Đang tải…</p>;
@@ -77,7 +93,8 @@ export default function App() {
   if (denied) {
     return (
       <div className="login card">
-        <p className="err">{denied}</p>
+        <p className="err">{isNetworkError(denied) ? 'Mất kết nối mạng. Kiểm tra Wi-Fi, 4G hoặc VPN rồi thử lại.' : denied}</p>
+        <button className="btn primary big" onClick={() => setAttempt((n) => n + 1)}>Thử lại</button>
         <button className="btn" onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
       </div>
     );

@@ -1,9 +1,13 @@
 {
   "name": "xlnl-m12",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "tsc -b && vite build", "preview": "vite preview" },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
     "@zxing/browser": "^0.1.5",

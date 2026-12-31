@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.14.0 – 31/12/2026
+- Mất mạng lúc mở app: tự thử lại 2 lần, thêm nút "Thử lại", tự kết nối khi có mạng lại.
+
 ## 0.13.0 – 31/12/2026
 - Ngày giờ và địa chỉ in ở góc trên phải theo mẫu; địa chỉ lấy từ OpenStreetMap, chưa lấy được thì in toạ độ.
 

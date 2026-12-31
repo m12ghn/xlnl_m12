@@ -20,6 +20,7 @@ export default function Scanner({ onResult, onClose }: { onResult: (text: string
 
   return (
     <div className="overlay">
+      <button type="button" className="btn back" aria-label="Quay lại" onClick={onClose}>←</button>
       <video ref={video} playsInline muted />
       {err ? <p className="err">{err}</p> : <p>Đưa mã đơn vào giữa khung hình</p>}
       <button className="btn big" onClick={onClose}>Đóng</button>

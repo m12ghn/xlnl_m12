@@ -3,11 +3,16 @@ import { MAX_SECONDS, type Shot } from './components/Camera';
 const MAX_BYTES = 50 * 1024 * 1024;
 const VIDEO_EXT: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
 
-/** In ngày giờ hiện tại ở góc dưới phải. */
-export function stamp(g: CanvasRenderingContext2D, w: number, h: number) {
+/** dd/mm/yyyy hh:mm:ss theo đồng hồ máy. */
+export function nowText() {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, '0');
-  const text = `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** In ngày giờ hiện tại ở góc dưới phải. */
+export function stamp(g: CanvasRenderingContext2D, w: number, h: number) {
+  const text = nowText();
   const size = Math.max(16, Math.round(Math.min(w, h) * 0.04));
   g.font = `bold ${size}px sans-serif`;
   g.textAlign = 'right';

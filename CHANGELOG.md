@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.11.1 – 31/12/2026
+- Khung camera hiện ngày giờ; thêm nút quay lại ở góc trái trên (camera và màn quét).
+
 ## 0.11.0 – 31/12/2026
 - In ngày giờ lên hình chụp và clip quay trong app.
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { stamp, toJpeg } from '../pick';
+import { nowText, stamp, toJpeg } from '../pick';
 
 export const MAX_SECONDS = 30;
 export type Shot = { blob: Blob; type: 'image' | 'video'; ext: string; url: string };
@@ -13,6 +13,8 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
   const [ready, setReady] = useState(false);
   const [sec, setSec] = useState<number | null>(null); // khác null = đang quay
   const [err, setErr] = useState('');
+  const [now, setNow] = useState(nowText);
+  useEffect(() => { const t = setInterval(() => setNow(nowText()), 500); return () => clearInterval(t); }, []);
 
   useEffect(() => {
     let stream: MediaStream | undefined;
@@ -80,7 +82,11 @@ export default function Camera({ onShot, onClose, count }: { onShot: (s: Shot) =
   const recording = sec !== null;
   return (
     <div className="overlay">
-      <video ref={video} autoPlay playsInline muted />
+      <button type="button" className="btn back" aria-label="Quay lại" disabled={recording} onClick={onClose}>←</button>
+      <div className="cam-view">
+        <video ref={video} autoPlay playsInline muted />
+        <span className="cam-time">{now}</span>
+      </div>
       <canvas ref={canvas} aria-hidden style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />
       {err && <p className="err">{err}</p>}
       <p aria-live="polite">{recording ? `● Đang quay ${sec}/${MAX_SECONDS} giây` : `Đã có ${count} file`}</p>
